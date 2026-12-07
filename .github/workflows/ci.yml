@@ -34,21 +34,19 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: jars
-      - name: Build Docker images
-        run: docker compose build
       - name: Login to GitHub Container Registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-      - name: Push images
+      - name: Build and push images
         run: |
-          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          PROJECT=$(basename $PWD)
+          IMAGE=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           for s in config-service discovery-service gateway-service beneficiary-service transfer-service chat-bot-service bank-web; do
-            docker tag $PROJECT-$s ghcr.io/$OWNER/$s:latest
-            docker push ghcr.io/$OWNER/$s:latest
+            docker build --label org.opencontainers.image.source=https://github.com/${{ github.repository }} -t $IMAGE/$s:latest ./$s
+            docker push $IMAGE/$s:latest
           done
