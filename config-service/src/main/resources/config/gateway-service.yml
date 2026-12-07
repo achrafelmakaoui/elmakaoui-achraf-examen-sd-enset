@@ -1,0 +1,32 @@
+server:
+  port: 8080
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origins: "*"
+                allowed-methods: "*"
+                allowed-headers: "*"
+          routes:
+            - id: beneficiary-service
+              uri: lb://BENEFICIARY-SERVICE
+              predicates:
+                - Path=/beneficiary-service/**
+              filters:
+                - StripPrefix=1
+            - id: transfer-service
+              uri: lb://TRANSFER-SERVICE
+              predicates:
+                - Path=/transfer-service/**
+              filters:
+                - StripPrefix=1
+            - id: chat-bot-service
+              uri: lb://CHAT-BOT-SERVICE
+              predicates:
+                - Path=/chat-bot-service/**
+              filters:
+                - StripPrefix=1

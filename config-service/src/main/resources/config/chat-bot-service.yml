@@ -1,0 +1,18 @@
+server:
+  port: 8083
+spring:
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:none}
+      chat:
+        options:
+          model: gpt-4o-mini
+    mcp:
+      client:
+        type: SYNC
+        sse:
+          connections:
+            beneficiary:
+              url: ${BENEFICIARY_SERVICE_URL:http://localhost:8081}
+            transfer:
+              url: ${TRANSFER_SERVICE_URL:http://localhost:8082}
