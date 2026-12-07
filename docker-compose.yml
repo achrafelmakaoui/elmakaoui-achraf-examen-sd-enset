@@ -1,0 +1,102 @@
+services:
+  axon-server:
+    image: axoniq/axonserver:latest-jdk-17
+    environment:
+      - AXONIQ_AXONSERVER_STANDALONE=true
+      - AXONIQ_AXONSERVER_DEVMODE_ENABLED=true
+    ports:
+      - "8024:8024"
+      - "8124:8124"
+
+  discovery-service:
+    build: ./discovery-service
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761"]
+      interval: 10s
+      retries: 60
+
+  config-service:
+    build: ./config-service
+    ports:
+      - "8888:8888"
+    environment:
+      - DISCOVERY_SERVICE_URL=http://discovery-service:8761/eureka
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/actuator/health"]
+      interval: 10s
+      retries: 60
+
+  beneficiary-service:
+    build: ./beneficiary-service
+    ports:
+      - "8081:8081"
+    environment:
+      - CONFIG_SERVICE_URL=http://config-service:8888
+      - DISCOVERY_SERVICE_URL=http://discovery-service:8761/eureka
+      - AXON_SERVER=axon-server:8124
+    depends_on:
+      config-service:
+        condition: service_healthy
+      axon-server:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      retries: 60
+
+  transfer-service:
+    build: ./transfer-service
+    ports:
+      - "8082:8082"
+    environment:
+      - CONFIG_SERVICE_URL=http://config-service:8888
+      - DISCOVERY_SERVICE_URL=http://discovery-service:8761/eureka
+      - AXON_SERVER=axon-server:8124
+    depends_on:
+      config-service:
+        condition: service_healthy
+      axon-server:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      retries: 60
+
+  chat-bot-service:
+    build: ./chat-bot-service
+    ports:
+      - "8083:8083"
+    environment:
+      - CONFIG_SERVICE_URL=http://config-service:8888
+      - DISCOVERY_SERVICE_URL=http://discovery-service:8761/eureka
+      - BENEFICIARY_SERVICE_URL=http://beneficiary-service:8081
+      - TRANSFER_SERVICE_URL=http://transfer-service:8082
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-none}
+    depends_on:
+      beneficiary-service:
+        condition: service_healthy
+      transfer-service:
+        condition: service_healthy
+
+  gateway-service:
+    build: ./gateway-service
+    ports:
+      - "8080:8080"
+    environment:
+      - CONFIG_SERVICE_URL=http://config-service:8888
+      - DISCOVERY_SERVICE_URL=http://discovery-service:8761/eureka
+    depends_on:
+      config-service:
+        condition: service_healthy
+
+  bank-web:
+    build: ./bank-web
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway-service
